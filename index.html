@@ -1,0 +1,91 @@
+<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>eFootball BD</title><style>
+:root{--g:#19e68c;--l:#243253;--t:#eef3ff;--m:#8c9bbd}*{box-sizing:border-box;margin:0}
+body{background:radial-gradient(circle at 50% -10%,#173156,#070b16 55%) fixed #070b16;color:var(--t);font:15px system-ui,sans-serif}
+#w{max-width:480px;margin:auto;padding:12px 12px 90px}h1{font-size:21px}h1 b{color:var(--g)}h3{margin:16px 0 8px}
+.c{background:linear-gradient(160deg,#16223d,#111a2e);border:1px solid var(--l);border-radius:18px;padding:14px;margin:10px 0;box-shadow:0 8px 24px #0006}
+.hero{background:linear-gradient(135deg,#0f7a5a,#173a8c)}.m{color:var(--m);font-size:13px}.big{font-size:28px;font-weight:800}.r{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+button{background:var(--g);color:#03140c;border:0;border-radius:12px;padding:10px 14px;font:700 14px system-ui}button.s{background:#223152;color:var(--t)}button.x{background:#ff5c72;color:#fff}
+input{width:100%;background:#0a1122;border:1px solid var(--l);color:var(--t);border-radius:12px;padding:11px;margin:4px 0;font:inherit}
+nav{position:fixed;bottom:0;left:0;right:0;background:#0b1224f2;border-top:1px solid var(--l);display:flex;justify-content:center;padding:8px;gap:2px}nav button{background:none;color:var(--m);font-size:12px;padding:8px}nav button.on{color:var(--g);background:#19e68c1a}
+#toast{position:fixed;top:12px;left:12px;right:12px;background:#ffc857;color:#201500;padding:10px;border-radius:12px;display:none;font-weight:700;z-index:9;text-align:center}
+</style></head><body><div id="toast"></div><div id="w"><p>লোড হচ্ছে… ইন্টারনেট চালু রাখুন।</p></div><nav id="nav"></nav>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+const ADMIN=location.search.includes('admin');
+firebase.initializeApp({apiKey:"AIzaSyAY9DKd5cXUOIVFavHBHjU7RvWBN2K0O_8",authDomain:"efootball-bd-49d78.firebaseapp.com",projectId:"efootball-bd-49d78",appId:"1:334444632099:web:d447e8967c99c7bf34b996",databaseURL:"https://efootball-bd-49d78-default-rtdb.firebaseio.com"});
+const auth=firebase.auth(),db=firebase.database(),TS=firebase.database.ServerValue.TIMESTAMP,inc=firebase.database.ServerValue.increment;
+let uid,tab=ADMIN?'tour':'home',D={},refs=[],isAdmin=false,signName='';
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const val=i=>$(i).value.trim(),num=i=>Math.floor(Number(val(i)));
+function say(m){const e=$('toast');e.textContent=m;e.style.display='block';clearTimeout(say.t);say.t=setTimeout(()=>e.style.display='none',3500)}
+const b=(l,f,a='',c='')=>`<button class="${c}" data-f="${f}" data-a="${esc(a)}">${l}</button>`;
+const inp=(i,p,type='text')=>`<input id="${i}" type="${type}" placeholder="${p}">`;
+const card=(h,c='')=>`<div class="c ${c}">${h}</div>`;
+const list=o=>Object.entries(o||{}).reverse();
+// Redraw without wiping what the user is typing
+function draw(){const keep={},f=document.activeElement&&document.activeElement.id;document.querySelectorAll('input').forEach(i=>keep[i.id]=i.value);render();for(const i in keep)if($(i))$(i).value=keep[i];if(f&&$(f))$(f).focus()}
+function watch(path,key,q){const r=q||db.ref(path);r.on('value',s=>{D[key]=s.val();draw()},()=>{});refs.push(r)}
+auth.onAuthStateChanged(async u=>{refs.forEach(r=>r.off());refs=[];D={};isAdmin=false;uid=u&&u.uid;
+if(!u){$('nav').innerHTML='';$('w').innerHTML=`<h1>eFootball <b>BD</b>${ADMIN?' Admin':''}</h1>`+card(inp('nm','আপনার নাম (নতুন অ্যাকাউন্টের জন্য)')+inp('em','Email','email')+inp('pw','Password (কমপক্ষে ৬ অক্ষর)','password')+`<div class="r">${b('লগইন','login')}${b('নতুন অ্যাকাউন্ট','signup','','s')}</div>`+b('পাসওয়ার্ড ভুলে গেছি','forgot','','s'));return}
+try{const me=db.ref('users/'+uid);if(!(await me.get()).exists())await me.set({name:(signName||u.email.split('@')[0]).slice(0,30),dep:0,win:0,wins:0,banned:false});
+isAdmin=(await db.ref('admins/'+uid).get()).val()===true}catch(e){$('w').innerHTML=card('ডেটাবেস থেকে অনুমতি মেলেনি। Rules প্রকাশ করা হয়েছে কি না দেখুন।<p class="m">'+esc(e.message)+'</p>')+b('লগআউট','logout');return}
+if(ADMIN&&!isAdmin){$('w').innerHTML=card(`এই অ্যাকাউন্ট এখনো অ্যাডমিন নয়।<p>আপনার UID:</p><p style="word-break:break-all"><b>${esc(uid)}</b></p><p class="m">Firebase-এ admins → এই UID → true যোগ করে পেজ রিফ্রেশ করুন।</p>`)+b('লগআউট','logout');return}
+watch('users/'+uid,'me');watch('settings','set');watch('tournaments','t');watch('board','board');watch('chat','chat',db.ref('chat').limitToLast(30));
+if(ADMIN){for(const k of ['users','joins','scores','deposits','withdrawals','rooms'])if(k!=='rooms')watch(k,k)}
+else{for(const k of ['deposits','withdrawals'])watch(k,k,db.ref(k).orderByChild('uid').equalTo(uid))}
+draw()});
+const mine={};
+function follow(tid){if(mine[uid+tid])return;mine[uid+tid]=1;const r=db.ref(`joins/${tid}/${uid}`);r.on('value',s=>{(D.my=D.my||{})[tid]=s.val();if(s.val()){watch(`rooms/${tid}`,'room_'+tid);watch(`scores/${tid}/${uid}`,'score_'+tid);r.off()}draw()});refs.push(r)}
+auth.onAuthStateChanged(()=>{for(const k in mine)delete mine[k]});
+const status={open:'চলছে',done:'সম্পন্ন',cancelled:'বাতিল',pending:'অপেক্ষমাণ',approved:'অনুমোদিত',paid:'Paid',rejected:'বাতিল'};
+function match([id,t]){follow(id);const j=D.my&&D.my[id];let x='';
+if(j){x='<p class="m">✓ জয়েন করেছেন</p>';if(t.status==='open'){x+=`<p>Room ID: <b>${esc(D['room_'+id]||'এখনো দেওয়া হয়নি')}</b></p>`;x+=D['score_'+id]?`<p class="m">জমা স্কোর: ${esc(D['score_'+id])}</p>`:inp('sc'+id,'ম্যাচ শেষে স্কোর, যেমন 3-1')+b('রেজাল্ট জমা দিন','score',id,'s')}}
+else if(t.status==='open')x=t.filled>=t.slots?'<p>Slots Full</p>':b('Join করুন','join',id);
+return card(`<div class="r"><b>${esc(t.title)}</b><span class="m">${status[t.status]}</span></div><p class="m">${esc(t.time)} · ${t.filled}/${t.slots} জন</p><p>Entry ৳${t.fee} · <b style="color:#ffc857">Prize ৳${t.prize}</b></p>${x}`)}
+const chat=()=>card(Object.entries(D.chat||{}).map(([k,c])=>`<p><b style="color:var(--g)">${c.adm?'⭐ Admin':esc(c.name)}:</b> ${esc(c.text)} ${ADMIN?b('✕','delchat',k,'s'):''}</p>`).join('')+inp('msg','মেসেজ লিখুন')+b('পাঠান','send'));
+const rank=()=>Object.values(D.board||{}).sort((a,c)=>c.wins-a.wins).slice(0,20).map((p,i)=>card(`<div class="r"><b>${i+1}. ${esc(p.name)}</b><span>${p.wins} জয়</span></div>`)).join('')||'<p class="m">এখনো কোনো বিজয়ী নেই</p>';
+const V={
+home:()=>{const m=D.me;return card(`মোট ব্যালেন্স<div class="big">৳${m.dep+m.win}</div>${esc(m.name)}`,'hero')+(D.set&&D.set.notice?card('🔔 '+esc(D.set.notice)):'')+'<h3>টুর্নামেন্ট</h3>'+(list(D.t).map(match).join('')||'<p class="m">এখনো কোনো টুর্নামেন্ট নেই</p>')},
+wallet:()=>card(`Deposit<div class="big">৳${D.me.dep}</div>Winning<div class="big">৳${D.me.win}</div>`,'hero')+'<h3>Deposit</h3>'+card(`<p>bKash Send Money: <b>${esc((D.set&&D.set.pay)||'অ্যাডমিন এখনো নম্বর দেননি')}</b></p>`+inp('da','Amount (সর্বনিম্ন ৳১০)','number')+inp('dx','TrxID')+b('রিকোয়েস্ট পাঠান','deposit'))+'<h3>Withdraw</h3>'+card(inp('wa','Amount (সর্বনিম্ন ৳৫০)','number')+inp('wp','bKash নম্বর','tel')+b('রিকোয়েস্ট পাঠান','withdraw'))+[...list(D.deposits).map(([k,d])=>['Deposit '+k,d]),...list(D.withdrawals).map(([k,d])=>['Withdraw',d])].map(([n,d])=>card(`<div class="r"><span>${esc(n)} · ৳${d.amount}</span><span>${status[d.status]}</span></div>`)).join(''),
+rank:()=>'<h3>লিডারবোর্ড</h3>'+rank(),
+chat:()=>'<h3>চ্যাট রুম</h3>'+chat(),
+me:()=>card(`<b>${esc(D.me.name)}</b><p class="m">${esc(auth.currentUser.email)}</p><p>জয়: ${D.me.wins}</p>`)+b('লগআউট','logout','','x'),
+tour:()=>'<h3>নতুন টুর্নামেন্ট</h3>'+card(inp('tt','নাম')+inp('tf','Entry fee','number')+inp('tp','Prize','number')+inp('ts','Slots','number')+inp('tm','সময়')+b('তৈরি করুন','create'))+list(D.t).map(([id,t])=>card(`<b>${esc(t.title)}</b> <span class="m">${status[t.status]} · ${t.filled}/${t.slots}</span>`+(t.status==='open'?inp('rm'+id,'Room ID')+`<div class="r">${b('Room সেভ','room',id,'s')}${b('বাতিল ও টাকা ফেরত','cancel',id,'x')}</div>`+Object.entries((D.joins||{})[id]||{}).map(([u,j])=>`<div class="r" style="margin-top:8px"><span>${esc(j.name)} · ${esc(((D.scores||{})[id]||{})[u]||'স্কোর নেই')}</span>${b('বিজয়ী','winner',id+'|'+u)}</div>`).join(''):''))).join(''),
+money:()=>['deposits','withdrawals'].map(k=>`<h3>${k==='deposits'?'Deposit':'Withdraw'}</h3>`+list(D[k]).map(([id,d])=>card(`<b>৳${d.amount}</b> · ${esc(((D.users||{})[d.uid]||{}).name)}<p>${esc(k==='deposits'?'TrxID: '+id:'bKash: '+d.phone)} · ${status[d.status]}</p>`+(d.status==='pending'?`<div class="r">${b('অনুমোদন','ok',k+'|'+id)}${b('বাতিল','no',k+'|'+id,'x')}</div>`:''))).join('')).join(''),
+people:()=>'<h3>ইউজার</h3>'+list(D.users).map(([u,p])=>card(`<div class="r"><span><b>${esc(p.name)}</b><br><span class="m">Deposit ৳${p.dep} · Winning ৳${p.win}</span></span>${b(p.banned?'আনব্যান':'ব্যান','ban',u,p.banned?'s':'x')}</div>`)).join(''),
+config:()=>`<h3>সেটিংস</h3>`+card(`<p class="m">bKash নম্বর: ${esc(D.set&&D.set.pay)}</p>`+inp('pn','নতুন bKash নম্বর','tel')+b('সেভ','pay'))+card(inp('nt','সবার জন্য নোটিশ')+b('প্রকাশ','note'))+card(b(D.set&&D.set.maint?'মেইনটেন্যান্স বন্ধ করুন':'মেইনটেন্যান্স চালু করুন','maint','','s'))+b('লগআউট','logout','','x'),
+achat:()=>'<h3>চ্যাট</h3>'+chat()};
+function render(){if(!uid||!D.me)return;const tabs=ADMIN?[['tour','🏆 ম্যাচ'],['money','💰 টাকা'],['people','👥 ইউজার'],['achat','💬 চ্যাট'],['config','⚙️ সেটিংস']]:[['home','🏠 হোম'],['wallet','💳 ওয়ালেট'],['rank','🏅 র‍্যাংক'],['chat','💬 চ্যাট'],['me','👤 প্রোফাইল']];
+const block=!ADMIN&&(D.me.banned?'আপনার অ্যাকাউন্ট ব্যান করা হয়েছে।':D.set&&D.set.maint?'🛠 মেইনটেন্যান্স চলছে।':'');
+$('w').innerHTML=`<h1>eFootball <b>BD</b>${ADMIN?' · Admin':''}</h1>`+(block?card(block):V[tab]());
+$('nav').innerHTML=block?'':tabs.map(t=>b(t[1],'go',t[0],tab===t[0]?'on':'')).join('')}
+const A={
+go(k){tab=k;draw();scrollTo(0,0)},
+login:()=>auth.signInWithEmailAndPassword(val('em'),val('pw')),
+signup(){signName=val('nm');if(!signName)return say('নাম লিখুন');return auth.createUserWithEmailAndPassword(val('em'),val('pw'))},
+async forgot(){await auth.sendPasswordResetEmail(val('em'));say('ইমেইল দেখুন')},
+logout:()=>auth.signOut(),
+async join(id){const t=D.t[id],m=D.me;if(m.dep+m.win<t.fee)return say('ব্যালেন্স কম');const d=Math.min(m.dep,t.fee),w=t.fee-d;
+await db.ref().update({[`users/${uid}/dep`]:m.dep-d,[`users/${uid}/win`]:m.win-w,[`users/${uid}/lastJoin`]:id,[`joins/${id}/${uid}`]:{paidDep:d,paidWin:w,name:m.name},[`tournaments/${id}/filled`]:t.filled+1});say('জয়েন হয়েছে');draw()},
+async score(id){const v=val('sc'+id);if(!v)return say('স্কোর লিখুন');await db.ref(`scores/${id}/${uid}`).set(v.slice(0,20))},
+async deposit(){const a=num('da'),x=val('dx').toUpperCase();if(a<10||!/^[A-Z0-9]{6,20}$/.test(x))return say('পরিমাণ (কমপক্ষে ১০) ও সঠিক TrxID দিন');await db.ref('deposits/'+x).set({uid,amount:a,status:'pending',at:TS});$('da').value=$('dx').value='';say('রিকোয়েস্ট গেছে')},
+async withdraw(){const a=num('wa'),p=val('wp');if(a<50||a>D.me.win)return say('সর্বনিম্ন ৳৫০, আর Winning ব্যালেন্সের বেশি নয়');if(!/^01\d{9}$/.test(p))return say('সঠিক bKash নম্বর দিন');const id=db.ref('withdrawals').push().key;
+await db.ref().update({[`users/${uid}/win`]:D.me.win-a,[`users/${uid}/lastW`]:id,[`withdrawals/${id}`]:{uid,amount:a,phone:p,status:'pending',at:TS}});$('wa').value='';say('রিকোয়েস্ট গেছে')},
+async send(){const v=val('msg');if(!v)return;const m={uid,name:D.me.name,text:v.slice(0,300),at:TS};if(ADMIN)m.adm=true;$('msg').value='';await db.ref('chat').push(m)},
+delchat:k=>db.ref('chat/'+k).remove(),
+async create(){const title=val('tt'),fee=num('tf'),prize=num('tp'),slots=num('ts');if(!title||fee<0||prize<0||!(slots>1))return say('ঘরগুলো ঠিকভাবে পূরণ করুন');await db.ref('tournaments').push({title,fee,prize,slots,filled:0,time:val('tm')||'শীঘ্রই',status:'open'});for(const i of ['tt','tf','tp','ts','tm'])$(i).value='';say('তৈরি হয়েছে')},
+async room(id){const v=val('rm'+id);if(v){await db.ref('rooms/'+id).set(v);say('সেভ হয়েছে')}},
+async winner(a){const [id,u]=a.split('|'),t=D.t[id],p=D.users[u];if(!confirm(p.name+' বিজয়ী? ৳'+t.prize+' যোগ হবে।'))return;
+await db.ref().update({[`tournaments/${id}/status`]:'done',[`tournaments/${id}/winner`]:u,[`users/${u}/win`]:inc(t.prize),[`users/${u}/wins`]:inc(1),[`board/${u}`]:{name:p.name,wins:p.wins+1}})},
+async cancel(id){if(!confirm('ম্যাচ বাতিল করে সবার ফি ফেরত দেবেন?'))return;const up={[`tournaments/${id}/status`]:'cancelled'};for(const [u,j] of Object.entries((D.joins||{})[id]||{})){up[`users/${u}/dep`]=inc(j.paidDep);up[`users/${u}/win`]=inc(j.paidWin)}await db.ref().update(up)},
+async ok(a){const [k,id]=a.split('|'),d=D[k][id];if(!confirm('৳'+d.amount+' অনুমোদন করবেন?'))return;const dep=k==='deposits',up={[`${k}/${id}/status`]:dep?'approved':'paid'};if(dep)up[`users/${d.uid}/dep`]=inc(d.amount);await db.ref().update(up)},
+async no(a){const [k,id]=a.split('|'),d=D[k][id],up={[`${k}/${id}/status`]:'rejected'};if(k==='withdrawals')up[`users/${d.uid}/win`]=inc(d.amount);await db.ref().update(up)},
+ban:u=>db.ref(`users/${u}/banned`).set(!D.users[u].banned),
+async pay(){await db.ref('settings/pay').set(val('pn'));say('সেভ হয়েছে')},
+async note(){await db.ref('settings/notice').set(val('nt'));say('প্রকাশ হয়েছে')},
+maint:()=>db.ref('settings/maint').set(!(D.set&&D.set.maint))};
+let busy=false;
+document.addEventListener('click',async e=>{const x=e.target.closest('[data-f]');if(!x||busy)return;busy=true;try{await A[x.dataset.f](x.dataset.a)}catch(err){say('হয়নি: '+(err.code||err.message))}busy=false});
+</script></body></html>
